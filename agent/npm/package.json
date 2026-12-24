@@ -1,0 +1,19 @@
+{
+  "name": "pi-extensions",
+  "private": true,
+  "dependencies": {
+    "@gotgenes/pi-permission-system": "54.1.0",
+    "@gotgenes/pi-subagents": "27.0.0",
+    "@gotgenes/pi-subagents-worktrees": "0.3.3",
+    "@juicesharp/rpiv-todo": "2.16.0",
+    "@specode/pi-subscription-usage": "2.0.0",
+    "pi-file-viewer": "0.4.1",
+    "pi-mcp-adapter": "7.0.1",
+    "pi-notify": "1.5.0",
+    "pi-omp-tools": "0.1.0",
+    "pi-permission-classifier": "0.7.2",
+    "pi-powerline-footer": "0.22.0",
+    "pi-stats-ext": "0.2.0",
+    "pi-web-access": "0.49.0"
+  }
+}

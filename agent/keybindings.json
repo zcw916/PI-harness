@@ -1,0 +1,10 @@
+{
+  "$schema": "https://pi.dev/schemas/keybindings.schema.json",
+  "app.session.new": "alt+shift+n",
+  "app.session.tree": "alt+shift+t",
+  "app.model.select": "ctrl+l",
+  "app.model.cycleForward": "ctrl+p",
+  "app.message.copy": [],
+  "app.clipboard.pasteImage": ["alt+v", "ctrl+shift+v", "ctrl+v"],
+  "tui.editor.cursorLeft": ["left"]
+}

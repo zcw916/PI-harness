@@ -1,0 +1,44 @@
+# Credentials and private local configuration — NEVER COMMIT
+agent/auth.json
+agent/models.json
+agent/models-store.json
+agent/*.key
+agent/*.pem
+*.key
+*.pem
+.env
+.env.*
+!.env.example
+
+# Downloaded/runtime dependencies (install with npm ci)
+node_modules/
+runtime/node_modules/
+agent/npm/node_modules/
+agent/bin/
+agent/pi-web-access/
+
+# Sessions, snapshots, logs, memory and personal history
+agent/sessions/
+agent/checkpoints/
+agent/logs/
+agent/memory/
+agent/extensions/pi-permission-system/logs/
+agent/extensions/.codex-guardian-managed
+agent/logs/
+__pycache__/
+*.pyc
+
+# Runtime state/caches — keep only the intentionally shared respond-mode preference
+agent/state/*
+!agent/state/respond-mode.json
+agent/mcp-last-seen-version.json
+agent/mcp-onboarding.json
+agent/subagents-worktrees.json.lock
+
+# Local-only installation history / archives
+install-state/
+reference/
+disabled-windows/
+*.zip
+.DS_Store
+Thumbs.db

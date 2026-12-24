@@ -1,0 +1,14 @@
+{
+  "name": "pi-windows-harness-config",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Personal Windows-native Pi coding-agent configuration snapshot (configs and pinned dependency manifests only).",
+  "scripts": {
+    "setup:runtime": "npm --prefix runtime ci",
+    "setup:extensions": "npm --prefix agent/npm ci --ignore-scripts",
+    "setup": "npm run setup:runtime && npm run setup:extensions"
+  },
+  "engines": {
+    "node": ">=24.20.0"
+  }
+}

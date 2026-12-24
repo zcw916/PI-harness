@@ -1,0 +1,8 @@
+{
+  "reviewer": "auto",
+  "provider": null,
+  "model": null,
+  "maxAutoApproveRisk": "medium",
+  "strictAutoReview": true,
+  "timeoutMs": 30000
+}
