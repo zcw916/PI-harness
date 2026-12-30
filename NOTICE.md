@@ -4,7 +4,7 @@
 
 ## 明确归属的组件
 
-- Pi / `@earendil-works/pi-coding-agent 1.11.0`：MIT，https://github.com/earendil-works/pi
+- Pi / `@earendil-works/pi-coding-agent 1.12.0`：MIT，https://github.com/earendil-works/pi
 - `@lydell/node-pty 1.2.0-beta.19`：MIT；`@xterm/headless 6.0.0`：各自许可证归 xterm.js 作者
 - `@gotgenes/pi-permission-system`、`@gotgenes/pi-subagents`、`@gotgenes/pi-subagents-worktrees`：
   MIT，作者 gotgenes
@@ -16,7 +16,8 @@
 
 ## 配置与移植代码
 
-- 参考上游：**TS2Kk/dotfiles**，提交 `ca2a5d2bbfe0667a9333e6b4c60587aaf75c00e8`
+- 参考上游：**TS2Kk/dotfiles**，提交 `814c7a9530271f1ac7736a27d5ef96534f1604c7`
+  （初版基于 `ca2a5d2bbfe0667a9333e6b4c60587aaf75c00e8`）
   （https://github.com/TS2Kk/dotfiles）。`agent/extensions/`、`agents/`、`prompts/`、
   配置等大量内容是该上游 Pi 配置及作者移植、修改、再本地增强的结果。
 - 制作快照时的上游参考副本中**未发现明确的 LICENSE 文件**。开源仓库未附许可证时，

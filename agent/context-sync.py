@@ -8,6 +8,7 @@ import argparse
 import json
 import os
 from pathlib import Path
+import signal
 import stat
 import sys
 import tempfile
@@ -114,50 +115,56 @@ def plan(settings, windows):
 
 def write_settings(path, settings):
     # Replace the target atomically while preserving an existing settings symlink and its mode.
-    target = path.resolve(strict=True)
-    mode = stat.S_IMODE(target.stat().st_mode)
+    create = not path.exists() and not path.is_symlink()
+    target = path if create else path.resolve(strict=True)
+    mode = 0o600 if create else stat.S_IMODE(target.stat().st_mode)
+    # Windows port: close the temporary handle before os.link/os.replace. Windows
+    # cannot replace a target while the temporary file is still open, and Python
+    # on Windows has no os.fchmod.
     staged = tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=target.parent,
                                          prefix=f".{target.name}.", delete=False)
     temporary = Path(staged.name)
     try:
         with staged:
-            # Python on Windows has no os.fchmod; the temporary file is already
-            # private to the current user, and os.replace below remains atomic.
             if hasattr(os, "fchmod"):
                 os.fchmod(staged.fileno(), mode)
             json.dump(settings, staged, ensure_ascii=False, indent=2)
             staged.write("\n")
             staged.flush()
             os.fsync(staged.fileno())
-        # Windows cannot replace the target until the temporary handle is closed.
-        os.replace(temporary, target)
+        if create:
+            os.link(temporary, target)
+        else:
+            os.replace(temporary, target)
     finally:
         temporary.unlink(missing_ok=True)
 
 
 def configure(settings, windows, args):
-    notices = mapping(settings.setdefault("notices", {}), "notices")
-    notices.setdefault("compactionCosts", True)
-    compaction = mapping(settings.setdefault("compaction", {}), "compaction")
     if args.auto:
-        compaction["enabled"] = args.auto == "on"
+        mapping(settings.setdefault("compaction", {}), "compaction")["enabled"] = args.auto == "on"
     if args.costs:
-        notices["compactionCosts"] = args.costs == "on"
+        mapping(settings.setdefault("notices", {}), "notices")["compactionCosts"] = args.costs == "on"
     if args.summary:
         settings["mycfgContextSummary"] = args.summary
     if args.model:
-        window = windows.get(args.model)
-        if not valid_window(window):
+        if args.window is not None and not valid_window(args.window):
             raise ValueError("模型窗口不可用")
-        overrides = mapping(compaction.setdefault("modelOverrides", {}), "modelOverrides")
-        mapping(settings.setdefault(GENERATED, {}), GENERATED).pop(args.model, None)
+        compaction = mapping(settings.get("compaction", {}), "compaction")
+        overrides = mapping(compaction.get("modelOverrides", {}), "modelOverrides")
+        mapping(settings.get(GENERATED, {}), GENERATED).pop(args.model, None)
         if args.reset:
             overrides.pop(args.model, None)
         else:
+            window = windows.get(args.model)
+            if not valid_window(window):
+                raise ValueError("模型窗口不可用")
             percent, keep = args.budget
             if not 10 <= percent <= 95 or keep < 0 or budget(window, percent, keep)["keepRecentTokens"] != keep:
                 raise ValueError("触发比例应为 10–95，保留量不得超过触发点的一半")
             overrides[args.model] = budget(window, percent, keep)
+            compaction["modelOverrides"] = overrides
+            settings["compaction"] = compaction
 
 
 def refresh(agent_dir, args):
@@ -168,31 +175,17 @@ def refresh(agent_dir, args):
         # pi-coding-agent also uses a settings.json.lock directory for settings writes.
         lock.mkdir(mode=0o700)
     try:
-        # A fixed summarizer may come from any registered provider, even without Magpie.
-        if args.summary and not (args.model or args.auto or args.costs):
-            settings = read_config(settings_path)
-            if settings.get("mycfgContextSummary") == args.summary:
-                print("Pi 压缩配置已是最新。")
-            elif apply:
-                settings["mycfgContextSummary"] = args.summary
-                write_settings(settings_path, settings)
-                print("已更新摘要设置。")
-            else:
-                print("预览完成。加 --apply 保存摘要设置。")
-            return
-        # Windows port: allow /ctx to edit a manual per-model budget for ANY
-        # registered model, not only entries present in the Magpie catalog.
-        # The caller passes the live model's contextWindow explicitly. Do not
-        # touch Magpie catalog/migration or auto-generated tiers on this path.
-        if args.window is not None:
-            settings = read_config(settings_path)
-            original = json.loads(json.dumps(settings))
-            configure(settings, {args.model: args.window}, args)
-            if original == settings:
+        # Pi's built-in and extension models need not appear in models.json.
+        is_non_magpie_reset = bool(args.reset and args.model and not args.model.startswith(f"{PROVIDER}/"))
+        if args.window is not None or is_non_magpie_reset or (not args.model and (args.summary or args.auto or args.costs)):
+            original = read_config(settings_path) if settings_path.exists() else {}
+            settings = json.loads(json.dumps(original))
+            configure(settings, {args.model: args.window} if args.model else {}, args)
+            if settings == original:
                 print("Pi 压缩配置已是最新。")
             elif apply:
                 write_settings(settings_path, settings)
-                print("已更新 Pi 压缩配置。模型预算已保存，请执行 /reload 或重启 Pi 后生效。")
+                print("已更新 Pi 压缩配置。")
             else:
                 print("预览完成。加 --apply 保存 Pi 压缩配置。")
             return
@@ -200,16 +193,28 @@ def refresh(agent_dir, args):
         snapshot = catalog_path.stat()
         catalog = read_config(catalog_path)
         windows = catalog_windows(catalog)
-        migrate = windows.get(ASTRA) == 272_000
-        if migrate:
+        migrate_astra = windows.get(ASTRA) == 272_000
+        if migrate_astra:
             for row in catalog["providers"][PROVIDER]["models"]:
                 if row.get("type", "chat") == "chat" and f"{PROVIDER}/{row['id']}" == ASTRA:
                     row["contextWindow"] = windows[ASTRA] = 872_000
             print("Astra 272,000 → 872,000")
+        rainyun_grammar = 0
+        for row in catalog["providers"][PROVIDER]["models"]:
+            model_id = row.get("id")
+            compat = row.get("compat")
+            if (isinstance(model_id, str) and model_id.startswith("rainyun/")
+                    and isinstance(compat, dict) and compat.get("supportsOpenAIGrammarTools") is True):
+                compat["supportsOpenAIGrammarTools"] = False
+                rainyun_grammar += 1
+        if rainyun_grammar:
+            print(f"Rainyun 关闭 supportsOpenAIGrammarTools（{rainyun_grammar} 个模型）")
+        catalog_changed = migrate_astra or rainyun_grammar > 0
         if not any(map(valid_window, windows.values())):
             raise ValueError("Magpie 目录没有有效的 contextWindow，保留已有覆盖")
         original = read_config(settings_path)
         settings = json.loads(json.dumps(original))
+        mapping(settings.setdefault("notices", {}), "notices").setdefault("compactionCosts", True)
         configure(settings, windows, args)
         updated, changes, warnings = plan(settings, windows)
         for warning in warnings:
@@ -220,12 +225,13 @@ def refresh(agent_dir, args):
             current = catalog_path.stat()
             if (snapshot.st_ino, snapshot.st_mtime_ns) != (current.st_ino, current.st_mtime_ns):
                 raise ValueError("模型目录已变化，请重新同步")
-            if migrate:
+            if catalog_changed:
                 write_settings(catalog_path, catalog)
-        if original == updated and not migrate:
+        if original == updated and not catalog_changed:
             print("Pi 压缩配置已是最新。")
         elif apply:
-            write_settings(settings_path, updated)
+            if original != updated:
+                write_settings(settings_path, updated)
             print("已更新 Pi 压缩配置。模型目录变化后请重启 Pi，使窗口和阈值一同更新。")
         else:
             print("预览完成。加 --apply 保存 Pi 压缩配置。")
@@ -235,6 +241,7 @@ def refresh(agent_dir, args):
 
 
 def main():
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
     parser = argparse.ArgumentParser(description="生成 Pi 分档上下文压缩覆盖（install.sh --apply --pi 内部使用）")
     parser.add_argument("--apply", action="store_true", help="保存压缩设置并迁移 Astra 旧窗口，默认只预览")
     parser.add_argument("--agent-dir", type=Path, default=os.environ.get("PI_CODING_AGENT_DIR") or "~/.pi/agent")
@@ -242,8 +249,7 @@ def main():
     parser.add_argument("--costs", choices=("on", "off"))
     parser.add_argument("--summary", metavar="native|structured|provider/model")
     parser.add_argument("--model")
-    parser.add_argument("--window", type=int, metavar="TOKENS",
-                        help="当前模型 contextWindow；提供后直接写该 provider/model 的手动预算，不依赖 Magpie 目录")
+    parser.add_argument("--window", type=int, help="非 Magpie 模型在 Pi 中的实际上下文窗口")
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--budget", nargs=2, type=int, metavar=("PERCENT", "KEEP"))
     group.add_argument("--reset", action="store_true")
@@ -252,10 +258,12 @@ def main():
         provider, _, model = args.summary.partition("/")
         if not provider or not model or not args.summary.isprintable() or any(c.isspace() for c in args.summary):
             parser.error("--summary requires native, structured or provider/model")
-    if args.window is not None and not args.model:
-        parser.error("--window requires --model")
     if bool(args.model) != bool(args.budget or args.reset):
         parser.error("--model requires --budget or --reset")
+    if args.window is not None:
+        provider, _, model = (args.model or "").partition("/")
+        if not provider or not model or provider == PROVIDER or not args.model.isprintable():
+            parser.error("--window requires a non-Magpie --model provider/model")
     try:
         refresh(args.agent_dir.expanduser().absolute(), args)
     except FileExistsError:

@@ -3,6 +3,10 @@
 本仓库是个人配置快照，不是 Pi 本体。核心运行逻辑来自
 `@earendil-works/pi-coding-agent` 与上游 `TS2Kk/dotfiles` 的 Pi 配置，再叠加 Windows 原生移植和本地增强。
 
+当前快照已同步到 **Pi / pi-tui 1.12.0** 与上游 **`TS2Kk/dotfiles@814c7a9`**。上游新增的
+会话标题/输入预测、独立模型菜单、Guardian 授权与成本改进、双记忆/提示优化、工具主题
+及 `/clear` 等已并入；Windows 专用扩展与下列本地增强继续保留。
+
 ## Windows 原生适配
 
 | 配置/扩展 | 作用 |
@@ -58,6 +62,14 @@ CTF 技能和模板也未启用。需要这类能力请在隔离 Linux 虚拟机
   “已保存”被误识别为“已是最新”；需要 Python 3.8+。
 - 保存预算/自动压缩开关后，当前进程需 `/reload` 或重启才载入新阈值；
   摘要设置保存后即可被扩展读取。`/ctx` 还会显示“当前值与全局设置不同”提示直到重载。
+
+## 默认关闭额外推理
+
+- `settings.json`：`defaultThinkingLevel: "off"`，并在 `modelThinkingLevels` 中把
+  `deepseek/deepseek-flash` 默认也设为 `off`；`hideThinkingBlock: true` 保持隐藏思考正文。
+- 新会话默认不做额外推理。当前会话输入 `/thinking high`（或 `/thinking max`）后才会实际开启；
+  `/thinking off` 关闭，`/thinking` 无参数打开档位选择器。该档位是会话级的，不是每条消息前缀。
+- 顶部 `thinking...` 是工作状态提示，不代表实际推理档位；看页脚是否出现 `high` 更准确。
 
 ## 其他配置
 

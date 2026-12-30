@@ -2,8 +2,11 @@
 
 这是一套 **Windows 原生运行**的 [Pi coding agent](https://github.com/earendil-works/pi) 个人配置：
 不依赖 WSL，不修改系统 PATH，也不把运行时安装到全局 npm。配置在
-`@earendil-works/pi-coding-agent 1.11.0` 上使用，保留了终端界面、上下文管理、
+`@earendil-works/pi-coding-agent 1.12.0` 上使用，保留了终端界面、上下文管理、
 代码审查、子代理、安全权限和几个本地增强。
+
+> **当前快照**：2026-12-29 更新，Pi / pi-tui 1.12.0，上游
+> `TS2Kk/dotfiles@814c7a9`。本次同步的 Windows 配置会作为新的 Git 提交推送到原仓库。
 
 > 这是个人配置快照，**不是 Pi 官方项目**，也不是完整的预编译发行包。  
 > 仓库只含配置、脚本、主题和依赖清单；运行时及 npm 包需按下面的步骤从 npm 安装。  
@@ -20,6 +23,12 @@
   `/respond off` 恢复原主题和原回复风格；`/respond status` 查看状态。当前快照默认开启。
 - **新提示词自动置顶**：fullscreen 下发送新提示词，回复变长后自动把该提示词固定在视口顶部，
   不再一直追到最底部。按 `Ctrl+End` 可手动跳回最新消息。
+- **默认关闭额外推理**：`defaultThinkingLevel=off`，DeepSeek Flash 的默认档位也是 `off`。
+  普通消息直接回答；需要深入思考时在当前会话输入 `/thinking high` 或 `/thinking max` 实际开启，
+  `/thinking off` 关闭，新会话重新默认 off。`hideThinkingBlock=true` 仍隐藏思考正文。
+- **同步到 Pi 1.12 / 上游 814c7a9**：包含新的会话标题/输入预测、独立模型菜单、Guardian
+  成本与会话内授权改进、双记忆与提示优化、更新后的工具主题和 `/clear` 等上游功能，
+  同时保留 ConPTY、Windows Toast、Alt+C、亮黄用户气泡等 Windows 本地适配。
 - **Windows 原生能力**：ConPTY 交互终端 `interactive_shell`、Windows Toast 通知、
   Windows 路径/图片/侧栏适配、Shadow Git `/checkpoint`。
 - **权限与子代理**：`@gotgenes/pi-permission-system`、Codex Guardian 自动审批配置、
@@ -80,7 +89,7 @@ pi-windows-harness/
 ├─ bin/pi.cmd                       本地启动器（不修改 PATH）
 ├─ runtime/
 │  ├─ package.json                  Pi + @lydell/node-pty + @xterm/headless
-│  └─ package-lock.json             精确锁定 1.11.0 运行时与依赖
+│  └─ package-lock.json             精确锁定 1.12.0 运行时与依赖
 ├─ agent/                           等价于 Pi 的 PI_CODING_AGENT_DIR
 │  ├─ settings.json                 模型、主题、上下文压缩、Powerline 等设置
 │  ├─ AGENTS.md / APPEND_SYSTEM.md  协作纪律与行为补充（已去除个人路径）
@@ -153,6 +162,6 @@ Get-Content MANIFEST.sha256 | ForEach-Object {
 }
 ```
 
-制作环境：Windows 原生、Node 24.20.0、Pi 1.11.0、2026-12-24。  
+制作环境：Windows 原生、Node 24.20.0；2026-12-24 初版 Pi 1.11.0，2026-12-30 更新到 Pi 1.12.0。  
 参考上游：[TS2Kk/dotfiles](https://github.com/TS2Kk/dotfiles)，提交
-`ca2a5d2bbfe0667a9333e6b4c60587aaf75c00e8`（仅作致谢，不代表其为本仓库背书）。
+`814c7a9530271f1ac7736a27d5ef96534f1604c7`（初版基于 `ca2a5d2…`；仅作致谢，不代表其为本仓库背书）。

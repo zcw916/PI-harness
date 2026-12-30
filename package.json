@@ -1,6 +1,6 @@
 {
   "name": "pi-windows-harness-config",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "description": "Personal Windows-native Pi coding-agent configuration snapshot (configs and pinned dependency manifests only).",
   "scripts": {

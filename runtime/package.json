@@ -1,1 +1,1 @@
-{"private":true,"type":"module","dependencies":{"@earendil-works/pi-coding-agent":"^1.11.0","@lydell/node-pty":"1.2.0-beta.19","@xterm/headless":"6.0.0"}}
+{"private":true,"type":"module","dependencies":{"@earendil-works/pi-coding-agent":"1.12.0","@lydell/node-pty":"1.2.0-beta.19","@xterm/headless":"6.0.0"}}

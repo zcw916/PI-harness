@@ -423,6 +423,8 @@ export default function subagentControlsExtension(pi: ExtensionAPI): void {
 		controlsConfig = loadControlsConfig(agentDir);
 	};
 
+	pi.events.on("conversation:control-settings", reloadControlsConfig);
+
 	// ---- Rich live subagent tool renderer ----
 	if (typeof pi.registerToolRenderer === "function") {
 		let cachedRenderers: ToolRenderers | undefined;
@@ -446,6 +448,7 @@ export default function subagentControlsExtension(pi: ExtensionAPI): void {
 		// Root TUI sessions refresh the captured service (e.g. after /reload).
 		if (ctx?.mode === "tui" && ctx.hasUI) captureSubagentsService(true);
 		else captureSubagentsService();
+		preview.restoreBranch(ctx);
 		preview.attachContext(ctx);
 		// pi-subagents rebuilds its records in its own `session_start` handler, which runs after
 		// ours (local extensions load first), so backfill billing on the next tick. The task
@@ -454,6 +457,10 @@ export default function subagentControlsExtension(pi: ExtensionAPI): void {
 			billFinishedSubagents(true);
 			billTaskDirectorySubagents(false);
 		});
+	});
+
+	pi.on("session_tree", (_event: unknown, ctx: ExtensionContext) => {
+		if (!isSubagentChildSession(ctx)) preview.restoreBranch(ctx);
 	});
 
 	pi.on("session_shutdown", (_event: unknown, ctx?: ExtensionContext) => {
@@ -547,6 +554,13 @@ export default function subagentControlsExtension(pi: ExtensionAPI): void {
 		preview,
 		getControlsConfig: () => controlsConfig,
 		setControlsConfig: (next: SubagentControlsConfig) => {
+			if (
+				(controlsConfig.predictNext && !next.predictNext) ||
+				controlsConfig.predictionModel !== next.predictionModel ||
+				controlsConfig.predictionThinking !== next.predictionThinking
+			) {
+				pi.events.emit("conversation:hide-prediction", {});
+			}
 			controlsConfig = next;
 		},
 		reloadControlsConfig,
